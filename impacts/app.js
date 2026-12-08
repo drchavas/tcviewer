@@ -75,7 +75,7 @@ async function gzJSON(url){
   catch(e){ return JSON.parse(new TextDecoder().decode(buf)); }
 }
 const [IDX, ctopo, stopo, POPJ] = await Promise.all([
-  fetch('data/index.json').then(r => r.json()),
+  fetch('data/index.json', {cache:'no-cache'}).then(r => r.json()),   // revalidate: data change without a version bump
   gzJSON('../geo/counties.topo.json.gz'), gzJSON('../geo/states.topo.json.gz'),
   fetch('../geo/county_pop.json').then(r => r.json()).catch(() => ({pop:{}}))
 ]);
@@ -353,7 +353,7 @@ function syncChips(){
 async function loadStorm(slug){
   const ld = $('#loading'); ld.style.display = 'flex'; ld.textContent = 'Loading…';
   let d;
-  try{ d = await fetch(`data/storms/${slug}.json`).then(r => { if(!r.ok) throw new Error(r.status); return r.json(); }); }
+  try{ d = await fetch(`data/storms/${slug}.json`, {cache:'no-cache'}).then(r => { if(!r.ok) throw new Error(r.status); return r.json(); }); }
   catch(e){ console.error('storm load failed', slug, e); ld.textContent = 'Could not load this storm \u2014 try another, or reload the page.'; return; }
   S = d; cur = BYSLUG[slug]; selC = null; sortK = null;
   POPOF = c => POP[c._g] ?? null;

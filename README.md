@@ -126,6 +126,12 @@ Send feedback". (Until 2026-11-13 the body was `overflow:hidden` and all of that
 shrinking the map.) Keep the explanatory text on the page rather than in a pop-up: tcviewer is the
 indexable site, and search engines weight visible text.
 
+### Zoom buttons and Play (2026-12-08)
+Leaflet's +/- zoom control stays top-left but is shifted right of the View panel (`#map .leaflet-top.leaflet-left`:
+258 px, 192 px on phones; `#rangeHint` moved to 312 px); it had been hidden under the panel. **▶ Play storm** (View
+panel, single-storm mode) steps through the track one point per second via `selectPoint()`, from the first point;
+Pause then Play resumes; clicking a point while playing jumps there; stops at the end, on a new storm or mode change.
+
 ### Left-hand panel heights
 The View panel and the legend used to get a fixed 50% of the map height each, so on shorter
 windows the storm's "Hazards & impacts of this storm →" link slid below the View panel's scroll and
