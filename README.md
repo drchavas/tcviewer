@@ -164,7 +164,7 @@ outlines, the summary (counties, states, population, area-weighted population) a
   and a `tcv:storm` event after each single-storm render (`detail:null` in the history modes).
 - `geo/county_pop.json` — Census Vintage 2024 county estimates (PR municipios from prm-est2024; CT's 8
   former counties, which the county file uses, from Vintage 2020 scaled to CT's 2024 total).
-- Next: tcwindprofile-based peak wind & duration per county (precomputed), Storm Events impacts.
+- Superseded on the impacts page by the modeled wind layers (tcwindprofile; see *Modeled wind* below).
 
 ## Storm Hazards & Impacts page (`impacts/`, public beta since 2026-10-14)
 
@@ -212,8 +212,44 @@ time). Shareable URLs: `impacts/?storm=helene-2024&layer=rain&county=37021`.
   URL: `?storm=&layers=wind,rain&bg=topo,lights&op=75&bgop=100&county=` (`bg=none` for the plain map).
 - **Main page link**: `../?sid=<IBTrACS SID>` opens that storm in the track explorer (added to index.html).
 
+### Modeled wind (`windmodel.py`, added 2026-11-28)
+Three layers — **Peak wind (model)**, **Hours 39+ mph (model)**, **Hours 74+ mph (model)** — with a legend toggle between two
+asymmetry options (`?wm=motion` for the second; default is the fit). Per county, per option, `counties[g].m = {q:[…], a:[…]}`:
+`[peak kt, share of county ≥34, ≥50, ≥64 kt, longest hours ≥34, ≥50, ≥64 kt]`; stored where either option's peak ≥ 30 kt.
+`rec.windmodel` holds the metadata (package version, field list). County card shows both options side by side; table has
+"Model wind (mph)" and "39+ mph hours" columns for the selected option.
+- **Profile** (both options): tcwindprofile's analytic profile (Tao et al. 2025) — Vmax_mean = Vmax − 0.55·Vtrans,
+  mean R34 = 0.85 × mean of the 4 quadrant radii, Rmax from R34 by CK22 via the package (2.1.3 computes but does not apply
+  the Eq. 8 bias adjustment — follows the package). `windmodel.vrot` is the closed form, generalised to any anchor (R, V);
+  with the 34-kt anchor it matches `generate_wind_profile` to 1e-14 m/s.
+- **`a` = motion**: mean profile + 0.55 × translation rotated 20° toward the low (Lin & Chavas 2012), same as the windfield JS port.
+- **`q` = quadfit** (GAHM-style, the storm-surge-forcing standard): R34(θ) = exact wavenumber-0/1/2 Fourier fit through the
+  quadrant radii at 45/135/225/315°, ×0.85; motion removed first (rotating speed at R34(θ) such that rotating + translation
+  = 34 kt); same Vm and Rm, anchored at (R34(θ), that speed). Small/zero quadrants: anchor floored at max(1.2 Rm, R where
+  M = 1.05 Mmax) with the wind blended to a cap just under 34 kt; very large quadrants: anchor capped where the profile would
+  rise outside Rmax.
+- **Guards**: (1) weak fast storms (Vmax − 0.55 Vt < 35 kt) keep Vmax_mean = 35 kt with the translation part shrunk so the peak
+  is still Vmax (else tcwindprofile has no 34-kt winds at all); (2) large weak storms where f(R34−Rmax)²/2 > R34(Vm−V34)
+  (the inner-core wind would rise outside Rmax, past Vmax; ~3% of U.S. best-track points, mostly broad TS / ET): Rmax raised to
+  the smallest monotonic value, ≤ 0.9 R34; (3) rotating wind ≤ Vmax_mean.
+- **Sweep**: track sub-stepped every ≤ 4 km of motion and ≤ 30 min (lat/lon/Vmax/radii linear, motion as a vector; radii missing
+  at a point — e.g. landfall records between synoptic times, never in the EBT — interpolated in time from points ≤ 12 h either
+  side; gaps > 12 h skipped). Evaluated on 0.05° land cells of three domains (CONUS, PR, HI; county index cached in
+  `.impacts_cache/wm_*_county_index.npy`; counties too small for a cell centre use their representative point) within
+  `rcut` = min(max(1.6·max(R34q, R34mean), 3 Rmax), R0). ~1–7 s per storm, ~5 min for all 201. Alaska not covered (Oho 2015 → none).
+- **Winds**: 1-min sustained, 10 m, open exposure, no land reduction, no gusts. Over land the model follows the best track's Vmax decay.
+- **Validation** (`python3 validate_windmodel.py [N]`; 3000 random synoptic over-water NHC points 2004–2025, held-out 50/64-kt
+  radii defined like the best track, max extent per quadrant), MAE nm (corr. of quadrant anomalies):
+  R34 sym 23.5 · motion 22.0 (0.46) · quadfit 11.2 (0.87, fit target); R50 13.6 · 12.7 (0.42) · 12.1 (0.46);
+  R64 9.6 · 9.3 (0.31) · 8.9 (0.32). Quadfit slightly better on held-out radii.
+- **Known**: very large, weak hurricanes give broad flat profiles, so hurricane-force reaches far: Sandy 2012 has 117 counties
+  ≥ 64 kt (quadfit) vs 15 from the R64 swath. All storms: counties ≥ 64 kt quadfit 1227 / motion 1258 vs 1157 from R64 radii;
+  ≥ 34 kt 12914 / 14895 vs 16304 from R34 radii (radii swaths use any part of the county).
+
 ### Rebuilding the data: `python3 build_impacts.py`
-Needs `shapely` (≥2), `numpy`, `pandas`, `openpyxl`, `tifffile`, `imagecodecs` (`pip install shapely tifffile imagecodecs openpyxl`).
+Needs `shapely` (≥2), `numpy`, `pandas`, `openpyxl`, `tifffile`, `imagecodecs` (`pip install shapely tifffile imagecodecs openpyxl`),
+plus `tcwindprofile` and `matplotlib` for the modeled wind (2.1.3 imports matplotlib without declaring it; without both the
+stage is skipped and the last build's values are kept).
 Downloads are cached in `.impacts_cache/` (git-ignored; ~1.3 GB, mostly PRISM). First run ~10 min, then ~3 min.
 `--only helene-2024 …` rebuilds selected storms; `--skip-rain` skips PRISM. Rebuilt automatically on the 3rd of each month by `.github/workflows/refresh-impacts.yml` (download cache kept between runs; commits only if storm data changed); run it by hand from the Actions tab after a big storm.
 
@@ -241,6 +277,7 @@ flagged `"prelim": 1`, and the page shows a "Preliminary" note under the landfal
 | Normalized damage | Mooney et al. (2026), *Earth and Space Science*, doi:10.1029/2025EA004869; data Zenodo 19175457 (CC BY 4.0), copied to `impacts/sources/mooney2026/` (see SOURCE.md) | 201 CONUS hurricanes + tropical storms 1900–2023, 2023 USD, housing-unit method (MMH23; MMP23 population method also stored). Matched by ATCF id, checked against the name (their file lists Idalia 2023 under Harold's AL092023), else name + year; per-state parts LF/DIL/ID shown as landfall / inland / no landfall. Storms after 2023 fall back to the Klotzbach et al. (2026) table (same MMH method, 2024 USD). `impacts/sources/mooney2026/apply_to_built_data.py` adds it to built data without a rebuild |
 | Peak surge per landfall | Klotzbach et al. (2026) supp. table | by ATCF id; CONUS hurricane landfalls |
 | Power outages | DOE/ORNL EAGLE-I (Figshare 24237376, CC BY 4.0): county customers out every 15 min, Nov 2014–2025 (~13 GB raw; the 2023 file names the column `sum`) | each year is streamed once and cut to its storms' windows ([U.S. arrival − 4 d, departure + 12 d]); the raw file is then deleted (set `KEEP_EAGLEI_RAW=1` to keep it) and only the small extract cached. Per county: gaps ≤ 2 h forward-filled (a missing report isn't a restoration), 75-min running median (single-report spikes), routine pre-storm outages (median of days −4…−1) subtracted, capped at EAGLE-I's modeled customer count. Counted if the peak falls between 12 h before U.S. arrival and 2 d after departure, is ≥ 100 customers and ≥ 1 %, in a county the storm touched (wind, ≥ 1 in rain, Storm Events or high-water marks). Stored: peak, % of customers, customer-hours, hours until back under 10 % of peak; plus an hourly storm-wide total. Checks: Irma 7.1 M peak, Milton 3.2 M, Ian 2.5 M, Ida 1.1 M, Beryl 2.7 M. Coverage gaps: Puerto Rico in early years, parts of coastal Texas in 2017 (Harvey undercounted); nothing before 2015 or for the current year until EAGLE-I publishes it |
+| Modeled wind | `windmodel.py` on top of `tcwindprofile` (PyPI), driven by the same best track | see *Modeled wind* below |
 | Population | `geo/county_pop.json` (Census V2024) | counties in the 34-kt area |
 
 ## Hart phase space (RAB) (`cps.js`, `data/cps_<basin>.json`, `build_cps.py`)

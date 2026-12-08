@@ -102,6 +102,14 @@
   #legend .row{display:flex;align-items:center;gap:7px;margin:2px 0}
   #legend .sw{width:16px;height:11px;border-radius:2px;flex:0 0 auto;border:1px solid rgba(255,255,255,.18)}
   #legend .extra{color:var(--muted);margin-top:5px;font-size:11.5px}
+  .wmt{display:flex;margin-top:6px;border:1px solid var(--line);border-radius:7px;overflow:hidden}
+  .wmt button{flex:1 1 0;background:none;border:none;color:var(--muted);font-size:11.5px;padding:4px 6px;cursor:pointer}
+  .wmt button+button{border-left:1px solid var(--line)}
+  .wmt button.on{background:var(--panel2);color:var(--text);font-weight:650}
+  aside#card table.wmtab{table-layout:fixed;width:100%}
+  aside#card table.wmtab td.v{width:27%;white-space:nowrap;padding-left:6px}
+  aside#card table.wmtab tr.wh td{font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;white-space:normal;line-height:1.2}
+  aside#card table.wmtab td.v:not(.cur){color:var(--muted);font-weight:500}
   .loading{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;z-index:1001;background:rgba(15,23,32,.55);font-size:14px;color:var(--muted)}
 
   /* county details: a small closable box over the map */
@@ -240,6 +248,17 @@
         NHC's post-season best-track radii begin in 2004; for 1988&ndash;2003 (Atlantic) and 1990&ndash;2003 (E/C Pacific) the radii are NHC's real-time
         operational estimates from CIRA's <a href="https://rammb2.cira.colostate.edu/research/tropical-cyclones/tc_extended_best_track_dataset/" target="_blank" rel="noopener">Extended Best Track</a>
         (Demuth et al. 2006), which is why the list starts in 1988.</li>
+      <li><b>Modeled wind</b> (peak wind and hours of 39+ and 74+ mph winds) — a wind field computed every few minutes along the best track
+        and evaluated on a 0.05° (≈5 km) grid over land, using the tropical-cyclone wind-profile model of
+        <a href="https://pypi.org/project/tcwindprofile/" target="_blank" rel="noopener">tcwindprofile</a> (Chavas et al. 2015; Tao et al. 2025):
+        it takes the best-track peak wind and the 34-kt wind radii, estimates the radius of maximum wind from them (Chavas &amp; Knaff 2022), and builds the full
+        wind profile out from the center. Two versions of the wind's lopsidedness can be switched in the legend.
+        <i>Fit to wind radii</i> (default) bends the outer winds so that 39+ mph winds reach exactly as far as NHC's 34-kt radius in each quadrant,
+        the approach of the asymmetric Holland models used to drive storm-surge models.
+        <i>Storm motion only</i> keeps the average profile and adds part of the storm's forward motion (55%, turned 20° toward the center; Lin &amp; Chavas 2012),
+        so the side to the right of the motion is stronger. Checked against the best-track 50- and 64-kt radii, which the model is not given, the fit to the
+        34-kt radii does slightly better. Winds are 1-minute sustained winds at 10 m over open ground: no reduction for trees, buildings or terrain, and no gusts.
+        Over land the model follows the best track's own weakening. Durations are the longest at any point in the county.</li>
       <li><b>Rain</b> — storm-period totals from <a href="https://prism.oregonstate.edu">PRISM</a> daily 4-km precipitation
         (PRISM Group, Oregon State University), counting each day's rain only within 500 km of the storm's center (lower 48 states only).
         Gridded values smooth out the very highest gauge readings.</li>
@@ -274,7 +293,7 @@
     <p>© 2026 <a href="https://web.ics.purdue.edu/~dchavas/" target="_blank" rel="noopener">Dan Chavas</a> (Purdue University) · <a href="../">Track &amp; wind-field explorer</a> · <a href="#feedback" data-feedback>Send feedback</a> · <span id="built"></span></p>
   </section>
 </main>
-<script src="app.js?v=10"></script>
+<script src="app.js?v=11"></script>
 <script src="../feedback.js" defer></script>
 </body>
 </html>

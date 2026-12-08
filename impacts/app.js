@@ -96,14 +96,29 @@ const RAMP = {
   tor:  ['#5a3b0d','#8b5c12','#c0841b','#eda92a','#ffd57a'],
   dead: ['#5e1d1d','#8c2525','#bb3232','#e04b4b','#ff7d70','#ffb8ad'],
   dmg:  ['#433611','#665417','#8e751d','#bb9a25','#e5c13d','#f8e38c'],
+  wm:   ['#3b3070','#5d3d93','#8b4aa8','#b955ad','#e2689f','#ff8f86','#ffc4a3'],
+  wh:   ['#4a1f3d','#6d2a55','#93366b','#b9497e','#dc6a94','#f7a0b5'],
   pop:  ['#2d2f4b','#40436c','#575b93','#7477b8','#9b9ed8','#cdcff3'],
 };
 function classOf(v, bins){ if(v == null || !(v >= bins[0])) return -1; let k = 0; while(k+1 < bins.length && v >= bins[k+1]) k++; return k; }
 const LAYERS = [
-  {k:'wind', short:'Wind', ticks:['39+','58+','74+'], unit:'mph sustained', grp:'Hazards', label:'Wind — strongest sustained wind reached',
+  {k:'wind', short:'Wind (radii)', ticks:['39+','58+','74+'], unit:'mph sustained', grp:'Hazards', label:'Wind — strongest sustained wind reached',
    get: c => c.w ? (c.w[2] > 0 ? 2 : c.w[1] > 0 ? 1 : c.w[0] > 0 ? 0 : null) : null, cat:true,
    classes:['Tropical-storm-force · 39–57 mph','58–73 mph','Hurricane-force · 74+ mph'], ramp:RAMP.wind,
    note:'Counties any part of which was inside the storm’s wind field, from the best-track wind radii.'},
+  {k:'wpk', short:'Peak wind (model)', ticks:['39','58','74','96','111','130','157+'], unit:'mph sustained', grp:'Hazards',
+   label:'Wind — modeled peak sustained wind (highest in county)', get: c => WM(c) ? WM(c)[0] * KT2MPH : null,
+   bins:[39,58,74,96,111,130,157], labels:['39–57 mph · tropical-storm-force','58–73 mph','74–95 mph · Cat 1','96–110 mph · Cat 2','111–129 mph · Cat 3','130–156 mph · Cat 4','157+ mph · Cat 5'],
+   ramp:RAMP.wm, wm:true, needs:'wm',
+   note:'Modeled 1-minute sustained wind at 10 m in open terrain, from Chavas’s tcwindprofile wind-field model driven by the best track.'},
+  {k:'wh34', short:'Hours 39+ mph (model)', ticks:['1','3','6','12','18','24+'], unit:'hours, longest at a point', grp:'Hazards',
+   label:'Wind — modeled hours of 39+ mph winds (longest in county)', get: c => WM(c) && WM(c)[4] > 0 ? WM(c)[4] : null,
+   bins:[0.5,3,6,12,18,24], labels:['under 3 h','3–6 h','6–12 h','12–18 h','18–24 h','24+ h'], ramp:RAMP.wh, wm:true, needs:'wm',
+   note:'How long tropical-storm-force (39+ mph) sustained winds lasted, from the modeled wind field.'},
+  {k:'wh64', short:'Hours 74+ mph (model)', ticks:['<1','1','2','3','4','6+'], unit:'hours, longest at a point', grp:'Hazards',
+   label:'Wind — modeled hours of hurricane-force winds (longest in county)', get: c => WM(c) && WM(c)[6] > 0 ? WM(c)[6] : null,
+   bins:[0.1,1,2,3,4,6], labels:['under 1 h','1–2 h','2–3 h','3–4 h','4–6 h','6+ h'], ramp:RAMP.wh, wm:true, needs:'wm',
+   note:'How long hurricane-force (74+ mph) sustained winds lasted, from the modeled wind field.'},
   {k:'rain', short:'Rain', ticks:['1','2','4','6','8','10','15','20+'], unit:'in, storm total', grp:'Hazards', label:'Rain — storm total (highest in county)', get: c => c.r ? c.r[1] : null,
    bins:[1,2,4,6,8,10,15,20], labels:['1–2 in','2–4 in','4–6 in','6–8 in','8–10 in','10–15 in','15–20 in','20+ in'], ramp:RAMP.rain,
    note:'PRISM 4-km daily precipitation over the storm’s path (lower 48 states only).', needs:'rain'},
@@ -141,6 +156,15 @@ const LAYERS = [
    note:'Census 2024 estimates (today’s population) for counties reached by 39+ mph winds.'},
 ];
 let POPOF = () => null;
+/* Modeled wind (build_impacts.py windmodel_stage): c.m = {q: [...], a: [...]}, one array per asymmetry option —
+   q: outer winds fit to the best-track 34-kt quadrant radii; a: azimuthal-mean profile + storm motion only.
+   [peak kt, share of county >= 34/50/64 kt, longest hours >= 34/50/64 kt] */
+const KT2MPH = 1.15078;
+const WMODES = {q:{label:'Fit to wind radii', short:'Fit to radii', long:'outer winds fit to NHC’s 34-kt wind radii in each quadrant'},
+                a:{label:'Storm motion only', short:'Motion only', long:'average wind profile plus the storm’s forward motion'}};
+let wmode = new URLSearchParams(location.search).get('wm') === 'motion' ? 'a' : 'q';
+const WM = c => c && c.m ? c.m[wmode] : null;
+const mph5 = kt => Math.round(kt * KT2MPH / 5) * 5;
 const LBYK = Object.fromEntries(LAYERS.map(l => [l.k, l]));
 const GCOL = {Hazards:COL.haz, Impacts:COL.imp, Exposure:COL.exp, Backdrop:'#c3c9d1'};
 /* Backdrops — the same menu as extremewx.org's scsdash: whole-map tiles underneath the county layers.
@@ -354,6 +378,7 @@ function layerUnavailable(l){
   if((l.needs === 'tor' || l.needs === 'se') && !S.se && S.year < 1996) return 'from 1996 on';
   if(l.needs === 'tor' && !(S.se && S.se.tor)) return 'none reported';
   if(l.needs === 'se' && !S.se) return 'no reports';
+  if(l.needs === 'wm' && !S.windmodel) return 'no model run';
   if(l.needs === 'out' && !S.outage) return S.year < 2015 ? 'from 2015 on' : 'no data';
   return null;
 }
@@ -365,6 +390,7 @@ function syncURL(){
   if(bg !== [...DEFAULT_BG].sort().join(',')) p.set('bg', bg || 'none');
   if(Math.round(bgOpac * 100) !== 100) p.set('bgop', Math.round(bgOpac * 100));
   if(Math.round(opac * 100) !== 75) p.set('op', Math.round(opac * 100));
+  if(wmode === 'a') p.set('wm', 'motion');
   if(selC) p.set('county', selC);
   history.replaceState(null, '', '?' + p.toString());
 }
@@ -589,17 +615,28 @@ function legendSection(l){
   if(l.k === 'surge') extra = '<div class="extra">Dots: each coastal high-water mark (faded = wave-affected; gray = no water level). ★ peak observed surge.</div>';
   if(l.k === 'flood') extra = '<div class="extra">Dots: each inland high-water mark (gray = depth not measured).</div>';
   if(l.k === 'tor') extra = '<div class="extra">▲ touchdown, shaded by EF rating</div>';
+  if(l.wm) extra = wmToggle() + '<div class="extra">Model: sustained winds in open terrain; gusts are higher, and trees and buildings slow the wind near the ground.</div>';
   return `<div class="lsec"><div class="lt">${esc(l.short)} <span>${esc(l.unit || '')}</span></div><div class="lramp">`
     + l.ramp.map((c, i) => `<span><i style="background:${c}"></i><em>${l.ramp.length > 8 && i % 2 ? '&nbsp;' : l.ticks[i]}</em></span>`).join('') + `</div>${extra}</div>`;
 }
+function wmToggle(){
+  return `<div class="wmt" role="group" aria-label="Wind asymmetry">` + Object.entries(WMODES).map(([k, m]) =>
+    `<button type="button" data-wm="${k}" class="${k === wmode ? 'on' : ''}" title="${esc(m.long)}">${m.label}</button>`).join('') + '</div>';
+}
+function setWmode(k){
+  if(k === wmode) return;
+  wmode = k; drawLayers(); renderTable(); if(selC) renderCard(selC); syncURL();
+}
 function renderLegend(){
-  const secs = [...active].reverse().map(k => legendSection(LBYK[k]));
+  let wmSeen = false;
+  const secs = [...active].reverse().map(k => { const l = LBYK[k]; const sec = legendSection(wmSeen && l.wm ? {...l, wm:false} : l); if(l.wm) wmSeen = true; return sec; });
   if(!secs.length) secs.push('<div class="lsec"><div class="lt">No data layers on</div></div>');
   for(const k of Object.keys(BASES)) if(bases.has(k)) secs.push(`<div class="extra">${esc(BASES[k].note)}</div>`);
   const lg = $('#legend');
   lg.innerHTML = '<button class="lhead" type="button">Legend <span>▾</span></button><div class="lbody">' + secs.join('')
     + '<div class="extra">Line: track · dashed: 39+ mph wind area · solid: 74+ mph</div></div>';
   lg.querySelector('.lhead').onclick = () => lg.classList.toggle('min');
+  lg.querySelectorAll('.wmt button').forEach(b => b.onclick = () => setWmode(b.dataset.wm));
 }
 
 // ---------------------------------------------------------------- county tooltip & card
@@ -607,11 +644,15 @@ function cname(g){ const f = CF[g]; if(!f) return g; const p = f.properties;
   return `${p.NAME}${p.STUSPS === 'LA' ? ' Parish' : p.STUSPS === 'PR' ? '' : ' County'}, ${p.STUSPS}`; }
 const windTxt = w => !w ? 'outside the wind field' : w[2] > 0 ? `hurricane-force (74+ mph) over ${pct(w[2])} of the county`
   : w[1] > 0 ? `58+ mph over ${pct(w[1])}` : w[0] > 0 ? `tropical-storm-force (39+ mph) over ${pct(w[0])}` : 'outside the wind field';
-const pct = f => f >= 0.995 ? 'all' : f < 0.01 ? '<1%' : Math.round(f * 100) + '%';
+const hrs = h => h < 0.75 ? `${Math.max(5, Math.round(h * 60 / 5) * 5)} min` : `${h < 10 ? (Math.round(h * 2) / 2).toString() : Math.round(h)} h`;
+const pct = f => !(f > 0) ? 'none' : f >= 0.995 ? 'all' : f < 0.01 ? '<1%' : Math.round(f * 100) + '%';
 const deaths = x => { const r = Math.round(x); return (Math.abs(x - r) > 0.01 ? '≈' : '') + r; };
 function layerLine(k, c, g){
   const l = LBYK[k];
   if(k === 'wind') return c.w ? `Wind: ${windTxt(c.w)}` : '';
+  if(k === 'wpk') return WM(c) ? `Modeled peak wind: ${mph5(WM(c)[0])} mph` : '';
+  if(k === 'wh34') return WM(c) && WM(c)[4] > 0 ? `Modeled 39+ mph winds: up to ${hrs(WM(c)[4])}` : '';
+  if(k === 'wh64') return WM(c) && WM(c)[6] > 0 ? `Modeled 74+ mph winds: up to ${hrs(WM(c)[6])}` : '';
   if(k === 'rain') return c.r ? `Rain: ${c.r[1].toFixed(1)} in (county average ${c.r[0].toFixed(1)} in)` : '';
   if(k === 'surge') return c.h && c.h.ec != null ? `Storm surge: water ${c.h.ec.toFixed(1)} ft above NAVD88${c.h.hc != null ? `, up to ${c.h.hc.toFixed(1)} ft deep over land` : ''}` : '';
   if(k === 'flood') return c.h && c.h.hr != null ? `Inland flooding: up to ${c.h.hr.toFixed(1)} ft above ground` : '';
@@ -656,9 +697,17 @@ function renderCard(g){
   h.push(`<h3>${esc(cname(g))}</h3><div class="csub">${pop ? people(pop) + ' people (2024)' : ''}${dens != null ? ' · ' + n0(dens) + ' per sq mi' : ''}</div>`);
   // hazards
   h.push(`<h4><i style="background:${COL.haz}"></i>Hazards</h4><table>`);
-  if(c.w) h.push(row('Strongest wind', c.w[2] > 0 ? 'Hurricane-force (74+ mph)' : c.w[1] > 0 ? '58–73 mph' : c.w[0] > 0 ? 'Tropical-storm-force (39–57 mph)' : '—'),
+  if(c.w) h.push(row('Strongest wind (radii)', c.w[2] > 0 ? 'Hurricane-force (74+ mph)' : c.w[1] > 0 ? '58–73 mph' : c.w[0] > 0 ? 'Tropical-storm-force (39–57 mph)' : '—'),
                  row('Share of county reached', `39+ mph: ${pct(c.w[0])} · 58+: ${pct(c.w[1])} · 74+: ${pct(c.w[2])}`));
-  else h.push(row('Wind', 'outside the 39+ mph wind area'));
+  else h.push(row('Wind (radii)', 'outside the 39+ mph wind area'));
+  if(c.m){
+    const cell = (v, f) => f === 0 ? `${mph5(v[0])} mph` : !(v[f] > 0) ? '—' : f <= 3 ? pct(v[f]) : hrs(v[f]);
+    const cols = ['q', 'a'];
+    h.push('</table><table class="wmtab"><tr class="wh"><td class="k">Modeled wind</td>' + cols.map(k => `<td class="v${k === wmode ? ' cur' : ''}">${WMODES[k].short}</td>`).join('') + '</tr>');
+    const R = [['Peak (sustained)', 0], ['Share of county 39+ mph', 1], ['… 74+ mph', 3], ['Longest 39+ mph', 4], ['Longest 74+ mph', 6]];
+    for(const [lab, f] of R) h.push(`<tr><td class="k">${lab}</td>` + cols.map(k => `<td class="v${k === wmode ? ' cur' : ''}">${cell(c.m[k], f)}</td>`).join('') + '</tr>');
+    h.push('</table><table>');
+  }
   if(c.r) h.push(row('Rain, storm total', `${c.r[1].toFixed(1)} in max · ${c.r[0].toFixed(1)} in average`));
   else if(S.rain) h.push(row('Rain, storm total', 'under 0.5 in'));
   if(c.h){
@@ -686,7 +735,7 @@ function renderCard(g){
       row('Reports', `${c.se.n}: ` + Object.entries(c.se.types).map(([k, n]) => `${esc(k)}${n > 1 ? ' ×' + n : ''}`).join(', ')), '</table>');
     if([c.se.dd, c.se.di, c.se.pd].some(x => Math.abs(x - Math.round(x)) > 0.01))
       h.push('<div class="note">≈: part of a report filed for a forecast zone covering several counties, split evenly between them.</div>');
-  } else h.push('<div class="note">No Storm Events reports tied to this storm in this county.</div>');
+  } else h.push(`<div class="note">${S.year < 1996 ? 'Storm Events reports start in 1996.' : 'No Storm Events reports tied to this storm in this county.'}</div>`);
   const card = $('#card'); card.innerHTML = h.join(''); card.hidden = false; card.scrollTop = 0;
   $('#cardClose').onclick = closeCard;
 }
@@ -807,6 +856,8 @@ const COLS = [
   {k:'name', t:'County', grp:'', get:g => cname(g), fmt:v => esc(v), str:true},
   {k:'wind', t:'Wind', grp:'Hazards', get:(g, c) => c.w ? (c.w[2] > 0 ? 3 : c.w[1] > 0 ? 2 : c.w[0] > 0 ? 1 : 0) : 0,
    fmt:(v, g, c) => v === 3 ? '74+ mph' : v === 2 ? '58+ mph' : v === 1 ? '39+ mph' : '—'},
+  {k:'wpk', t:'Model wind (mph)', grp:'Hazards', get:(g, c) => WM(c) ? WM(c)[0] * KT2MPH : null, fmt:v => v == null || v < 39 ? '—' : mph5(v / KT2MPH)},
+  {k:'wh34', t:'39+ mph hours', grp:'Hazards', get:(g, c) => WM(c) && WM(c)[4] > 0 ? WM(c)[4] : null, fmt:v => v == null ? '—' : hrs(v)},
   {k:'rain', t:'Rain (in)', grp:'Hazards', get:(g, c) => c.r ? c.r[1] : null, fmt:v => v == null ? '—' : v.toFixed(1)},
   {k:'surge', t:'Surge (ft)', grp:'Hazards', get:(g, c) => c.h ? c.h.ec : null, fmt:v => v == null ? '—' : v.toFixed(1)},
   {k:'flood', t:'Inland flood (ft)', grp:'Hazards', get:(g, c) => c.h ? c.h.hr : null, fmt:v => v == null || v < 0 ? '—' : v < 0.05 ? '<0.1' : v.toFixed(1)},
@@ -817,7 +868,7 @@ const COLS = [
   {k:'dmg', t:'Damage', grp:'Impacts', get:(g, c) => c.se ? c.se.pd + c.se.cd : null, fmt:v => v ? money(v, true) : '—'},
   {k:'pop', t:'Population', grp:'Exposure', get:g => POP[g] ?? null, fmt:v => v == null ? '—' : people(v, true)},
 ];
-const L2C = {wind:'wind', rain:'rain', surge:'surge', flood:'flood', tor:'tor', dead:'dead', inj:'inj', out:'out', dmg:'dmg', pop:'pop'};
+const L2C = {wpk:'wpk', wh34:'wh34', wh64:'wh34', wind:'wind', rain:'rain', surge:'surge', flood:'flood', tor:'tor', dead:'dead', inj:'inj', out:'out', dmg:'dmg', pop:'pop'};
 $('#tfilter').addEventListener('input', renderTable);
 function renderTable(){
   if(!S) return;
@@ -835,7 +886,7 @@ function renderTable(){
   });
   const MAX = 400;
   $('#tcount').textContent = `${rows.length} counties with data` + (rows.length > MAX ? ` · showing top ${MAX}` : '');
-  const grp = `<tr><th class="grp"></th><th class="grp" colspan="5" style="color:${COL.haz}">Hazards</th><th class="grp" colspan="4" style="color:${COL.imp}">Impacts</th><th class="grp" style="color:${COL.exp}">Exposure</th></tr>`;
+  const grp = `<tr><th class="grp"></th><th class="grp" colspan="7" style="color:${COL.haz}">Hazards</th><th class="grp" colspan="4" style="color:${COL.imp}">Impacts</th><th class="grp" style="color:${COL.exp}">Exposure</th></tr>`;
   const head = '<tr>' + COLS.map(c => `<th data-k="${c.k}" class="${c.k === sk ? 'sorted' : ''}">${c.t}${c.k === sk ? (sortDir < 0 ? ' ▾' : ' ▴') : ''}</th>`).join('') + '</tr>';
   const body = rows.slice(0, MAX).map(r => `<tr data-g="${r.g}" class="${r.g === selC ? 'sel' : ''}">` +
     COLS.map((c, i) => { const s = c.fmt(r.v[i], r.g, r.c); return `<td class="${s === '—' ? 'z' : ''}">${s}</td>`; }).join('') + '</tr>').join('');

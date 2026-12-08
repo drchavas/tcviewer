@@ -13,9 +13,13 @@ impacts/data/index.json (the storm list with headline numbers).
                                              # wind, landfall, rain, high-water marks only (used by the
                                              # 6-hourly refresh-data workflow); other data are kept
 
+Needs: shapely>=2 numpy pandas openpyxl tifffile imagecodecs, and for the modeled wind tcwindprofile + matplotlib.
+
 Inputs (all public; cached under .impacts_cache/, which is git-ignored):
   wind      data/basin_NA.json, data/basin_EP.json (IBTrACS, built by process_storms.py):
-            34/50/64-kt wind-radii swaths, built exactly like the main viewer draws them
+            34/50/64-kt wind-radii swaths, built exactly like the main viewer draws them;
+            modeled wind field (windmodel.py, Chavas's tcwindprofile package) swept over a 0.05-deg land grid:
+            per county peak wind, share reaching 34/50/64 kt and hours of each, for two asymmetry options
   rain      PRISM daily precipitation, 4 km (PRISM Group, Oregon State Univ.), CONUS only
   surge     USGS STN high-water marks (flood height above ground; coastal vs riverine),
             plus the peak observed / modeled surge per landfall from Klotzbach et al. (2026)
@@ -266,6 +270,7 @@ def load_storms():
             g = lambda k: p[ix[k]] if ix[k] < len(p) else None
             P.append({"t": g("t"), "lat": g("lat"), "lon": g("lon"), "vmax": g("vmax"), "pmin": g("pmin"),
                       "sshs": g("sshs"), "nat": g("nat"), "lf": g("lf"), "d2l": g("d2l"),
+                      "spd": g("spd"), "dir": g("dir"),
                       "r34": [g("r34ne"), g("r34se"), g("r34sw"), g("r34nw")],
                       "r50": [g("r50ne"), g("r50se"), g("r50sw"), g("r50nw")],
                       "r64": [g("r64ne"), g("r64se"), g("r64sw"), g("r64nw")]})
@@ -333,6 +338,155 @@ def wind_stage(s, C):
         lfs = track_landfalls(P, C)     # NHC adds landfall records only with its post-season best track, and
                                         # HURDAT2 lacks them for some pre-2004 storms (e.g. Iniki 1992 on Kauai)
     return {"u": u, "counties": counties, "t0": min(tin), "t1": max(tin), "landfalls": lfs, "P": P}
+
+
+# ----------------------------------------------------------------------------------------------
+# Modeled wind exposure: Chavas tcwindprofile wind field (windmodel.py) swept along the track over a
+# 0.05-deg land grid; per county and per asymmetry option ("a" = motion, "q" = fit to the quadrant radii)
+# ----------------------------------------------------------------------------------------------
+WM_DOMAINS = {"conus": (-125.0, -66.5, 24.0, 50.0), "pr": (-68.2, -64.4, 17.5, 18.8),
+              "hi": (-160.6, -154.6, 18.7, 22.4)}
+WM_RES = 0.05            # deg
+WM_STEP_KM, WM_STEP_H = 4.0, 0.5     # sub-step the track: <= 4 km of storm motion and <= 30 min
+WM_THR = (34, 50, 64)    # kt  (39, 58, 74 mph)
+WM_KEEP_KT = 30          # store counties whose modeled peak reaches this in either option
+WM_KEYS = {"motion": "a", "quadfit": "q"}
+
+
+class WindGrid:
+    """Land cells (0.05 deg) of the U.S. counties in the CONUS, Puerto Rico and Hawaii domains, flattened,
+    with their county index; counties too small to hold a cell centre get their representative point."""
+    def __init__(self, C):
+        lon, lat, cid = [], [], []
+        for k, (x0, x1, y0, y1) in WM_DOMAINS.items():
+            nx, ny = int(round((x1 - x0) / WM_RES)), int(round((y1 - y0) / WM_RES))
+            X, Y = np.meshgrid(x0 + (np.arange(nx) + 0.5) * WM_RES, y0 + (np.arange(ny) + 0.5) * WM_RES)
+            cache = os.path.join(CACHE, f"wm_{k}_county_index.npy")
+            if os.path.exists(cache) and np.load(cache).size == X.size:
+                c = np.load(cache)
+            else:
+                pi, gi = C.tree.query(shapely.points(X.ravel(), Y.ravel()), predicate="intersects")
+                c = np.full(X.size, -1, np.int32); c[pi] = gi; np.save(cache, c)
+            m = c >= 0
+            lon.append(X.ravel()[m]); lat.append(Y.ravel()[m]); cid.append(c[m])
+        cid = np.concatenate(cid)
+        have = np.zeros(len(C.ids), bool); have[cid] = True
+        inside = lambda x, y: any(x0 <= x <= x1 and y0 <= y <= y1 for x0, x1, y0, y1 in WM_DOMAINS.values())
+        extra = [i for i in np.nonzero(~have)[0] if inside(*C.cent[i])]
+        self.lon = np.concatenate(lon + [C.cent[extra, 0]]).astype(np.float64)
+        self.lat = np.concatenate(lat + [C.cent[extra, 1]]).astype(np.float64)
+        self.cid = np.concatenate([cid, np.array(extra, np.int32)])
+        self.coslat = np.cos(np.radians(self.lat))
+        self.n_county = np.bincount(self.cid, minlength=len(C.ids))
+
+
+def _interp_track(P):
+    """Track sub-steps: yields (weight_h, lat, lon, vmax, r34[4], spd_kt, dir_deg)."""
+    Q = [p for p in P if p["lat"] is not None and p["lon"] is not None and p["vmax"] is not None]
+    # Radii missing (None) at a track point -- e.g. landfall records between synoptic times, which the Extended
+    # Best Track (pre-2004) never has -- are interpolated in time from the nearest points that have them
+    # (within 12 h on both sides); a 0 radius is a real "no 34-kt winds" and is kept.
+    tt = np.array([tparse(p["t"]).timestamp() / 3600 for p in Q])
+    R34 = np.array([[np.nan if x is None else max(x, 0.0) for x in p["r34"]] for p in Q], float).reshape(-1, 4)
+    for j in range(4):
+        ok = np.isfinite(R34[:, j])
+        if not ok.any():
+            continue
+        tv = tt[ok]
+        for i in np.nonzero(~ok)[0]:
+            k = np.searchsorted(tv, tt[i])
+            if 0 < k < len(tv) and tt[i] - tv[k - 1] <= 12 and tv[k] - tt[i] <= 12:
+                R34[i, j] = np.interp(tt[i], tv, R34[ok, j])
+    R34 = np.nan_to_num(R34, nan=0.0)
+    def uv(p):
+        if p["spd"] is None or p["dir"] is None:
+            return None
+        d = math.radians(p["dir"]); return p["spd"] * math.sin(d), p["spd"] * math.cos(d)
+    for i, (a, b) in enumerate(zip(Q[:-1], Q[1:])):
+        h = tt[i + 1] - tt[i]
+        if h <= 0 or h > 12:
+            continue
+        ra, rb = list(R34[i]), list(R34[i + 1])
+        if max(ra) <= 0 and max(rb) <= 0:
+            continue
+        km = hav_nm(a["lat"], a["lon"], b["lat"], b["lon"]) * 1.852
+        # segment motion, used where the best track has no speed/direction
+        dy = (b["lat"] - a["lat"]) * 60; dx = (b["lon"] - a["lon"]) * 60 * math.cos(math.radians(0.5 * (a["lat"] + b["lat"])))
+        seg = (dx / h, dy / h)
+        ua, ub = uv(a) or seg, uv(b) or seg
+        n = max(1, int(math.ceil(max(h / WM_STEP_H, km / WM_STEP_KM))))
+        for k in range(n):
+            w = k / n
+            u = ua[0] + w * (ub[0] - ua[0]); v = ua[1] + w * (ub[1] - ua[1])
+            yield (h / n, a["lat"] + w * (b["lat"] - a["lat"]), a["lon"] + w * (b["lon"] - a["lon"]),
+                   a["vmax"] + w * (b["vmax"] - a["vmax"]), [x + w * (y - x) for x, y in zip(ra, rb)],
+                   math.hypot(u, v), math.degrees(math.atan2(u, v)) % 360)
+
+
+def wm_meta():
+    import windmodel as WM
+    try:
+        from importlib.metadata import version
+        ver = version("tcwindprofile")
+    except Exception:
+        ver = None
+    return {"model": "tcwindprofile", "version": ver, "keys": {v: k for k, v in WM_KEYS.items()},
+            "fields": ["peak_kt", "f34", "f50", "f64", "h34", "h50", "h64"], "res_deg": WM_RES,
+            "wind": "1-min sustained, 10 m, open exposure (no land reduction)"}
+
+
+def windmodel_stage(W, C, G):
+    """Peak modeled wind, share of the county reaching 34/50/64 kt and the longest duration of each, for both
+    asymmetry options. Returns {GEOID: {"a": [...], "q": [...]}} or None."""
+    import windmodel as WM
+    steps = [st for st in _interp_track(W["P"]) if near_us({"lat": st[1], "lon": st[2]})]
+    if not steps:
+        return None
+    lo0, lo1 = min(s[2] for s in steps) - 12, max(s[2] for s in steps) + 12
+    la0, la1 = min(s[1] for s in steps) - 10, max(s[1] for s in steps) + 10
+    near = np.nonzero((G.lon > lo0) & (G.lon < lo1) & (G.lat > la0) & (G.lat < la1))[0]
+    if not len(near):
+        return None
+    glon, glat, gcos = G.lon[near], G.lat[near], G.coslat[near]
+    pk = {m: np.zeros(len(near), np.float32) for m in WM.MODES}
+    hr = {m: np.zeros((len(WM_THR), len(near)), np.float32) for m in WM.MODES}
+    thr = np.array(WM_THR, float)[:, None] * WM.KT
+    R = 6371e3; used = 0
+    for wh, la, lo, vm, r34, spd, dr in steps:
+        Pt = WM.Point(la, lo, vm, r34, spd, dr)
+        if not Pt.ok:
+            continue
+        dlat = Pt.rcut / R * 180 / math.pi
+        sel = np.nonzero((np.abs(glat - la) < dlat) & (np.abs(glon - lo) * np.maximum(gcos, 0.2) < dlat))[0]
+        if not len(sel):
+            continue
+        dy = np.radians(glat[sel] - la) * R
+        dx = np.radians(glon[sel] - lo) * R * 0.5 * (gcos[sel] + math.cos(math.radians(la)))
+        r = np.hypot(dx, dy); k = r < Pt.rcut
+        sel, dx, dy = sel[k], dx[k], dy[k]
+        if not len(sel):
+            continue
+        used += 1
+        for m in WM.MODES:
+            s = Pt.speed(dx, dy, m)
+            pk[m][sel] = np.maximum(pk[m][sel], s / WM.KT)
+            hr[m][:, sel] += wh * (s[None, :] >= thr)
+    if not used:
+        return None
+    cid = G.cid[near]
+    nC = len(C.ids); res = {}
+    for m in WM.MODES:
+        mx = np.zeros(nC, np.float32); np.maximum.at(mx, cid, pk[m])
+        fr = [np.bincount(cid, weights=(pk[m] >= t), minlength=nC) / np.maximum(G.n_county, 1) for t in WM_THR]
+        hx = []
+        for j in range(len(WM_THR)):
+            a = np.zeros(nC, np.float32); np.maximum.at(a, cid, hr[m][j]); hx.append(a)
+        res[m] = [mx] + fr + hx                  # peak kt, share >= 34/50/64 kt, longest hours >= 34/50/64 kt
+    out = {}
+    for i in np.nonzero(np.maximum(*[res[m][0] for m in WM.MODES]) >= WM_KEEP_KT)[0]:
+        out[C.ids[i]] = {WM_KEYS[m]: [round(float(res[m][0][i]), 1)] + [round(float(f[i]), 3) for f in res[m][1:4]]
+                         + [round(float(h[i]), 1) for h in res[m][4:]] for m in WM.MODES}
+    return out or None
 
 
 def is_recent(t, days):
@@ -1102,6 +1256,7 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("--only", nargs="*", help="slugs to (re)build, e.g. helene-2024")
     ap.add_argument("--skip-rain", action="store_true")
+    ap.add_argument("--skip-windmodel", action="store_true", help="skip the modeled wind field (tcwindprofile)")
     ap.add_argument("--skip-outages", action="store_true", help="skip EAGLE-I power outages (~13 GB download)")
     ap.add_argument("--recent", type=int, nargs="?", const=30, metavar="DAYS",
                     help="quick update of storms whose track reaches into the last DAYS days (default 30): "
@@ -1172,6 +1327,14 @@ def main():
                     log(f"  EAGLE-I {y} skipped: {e}")
         except Exception as e:
             log(f"  power outages skipped: {e}")
+    WMG = None                                    # modeled wind exposure needs the tcwindprofile package
+    if not a.skip_windmodel:
+        import windmodel
+        if windmodel.HAVE_TCWINDPROFILE:
+            log("wind model grid…"); WMG = WindGrid(C)
+        else:
+            log(f"  wind model unavailable ({windmodel.IMPORT_ERROR}; pip install tcwindprofile matplotlib): "
+                "modeled wind skipped, kept from the last build")
     gh = {}
     index = []
     old = {x["slug"]: x for x in prev} if (a.only or a.recent) else {}
@@ -1193,6 +1356,15 @@ def main():
         if stn:
             for g, v in stn["cty"].items():
                 cty.setdefault(g, {})["h"] = {k: r1(x, 1) for k, x in v.items()}
+        wm = None
+        if WMG is not None:
+            try:
+                wm = windmodel_stage(W, C, WMG)
+            except Exception as e:
+                log(f"    wind model failed: {e}")
+        if wm:
+            for g, v in wm.items():
+                cty.setdefault(g, {})["m"] = v
         rain = None
         if not a.skip_rain and any(C.st[g] not in ("PR", "HI", "AK", "VI") for g in W["counties"]):
             try:
@@ -1233,6 +1405,7 @@ def main():
             "hwm": stn["pts"] if stn else [], "stn_event": stn["event"] if stn else None,
             "tor": tors, "rain": rain_out, "se": se_t, "fatalities": mul, "landfall_table": klo,
             "outage": outage, "damage_norm": damage_norm_for(MOO, atcf, s["name"], s["year"], klo),
+            "windmodel": wm_meta() if wm else None,
         }
         rec["prelim"] = 1 if is_recent(P[-1]["t"], PRELIM_DAYS) else 0
         sp = os.path.join(OUT, "storms", s["slug"] + ".json")
@@ -1291,7 +1464,10 @@ def carry_over(rec, old):
         rec["hwm"], rec["stn_event"] = old["hwm"], old.get("stn_event")
     if not rec.get("rain") and old.get("rain"):   # e.g. a PRISM day not published yet: keep the last complete total
         rec["rain"] = old["rain"]
-    keep = [k for k, has in (("se", True), ("o", True), ("h", rec["hwm"] is old.get("hwm")),
+    if not rec.get("windmodel") and old.get("windmodel"):   # tcwindprofile missing on this run
+        rec["windmodel"] = old["windmodel"]
+    keep = [k for k, has in (("se", True), ("o", True), ("m", rec["windmodel"] is old.get("windmodel")),
+                              ("h", rec["hwm"] is old.get("hwm")),
                               ("r", rec["rain"] is old.get("rain"))) if has]
     for g, v in old.get("counties", {}).items():
         for k in keep:
