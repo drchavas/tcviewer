@@ -37,7 +37,7 @@ the three history modes to explain the ringed positions.
 - `landfall.js` — county wind-exposure add-on (preview; see below).
 - `geo/states.topo.json.gz`, `geo/counties.topo.json.gz` — U.S. border TopoJSON (Census cartographic
   boundaries), copied from extremewx.org's `scs/trends/geo/`; gzipped on disk, decompressed in the browser.
-- `impacts/`, `build_impacts.py` — the Storm Hazards & Impacts page and its data builder (see below).
+- `impacts/`, `build_impacts.py` — the Hurricane Hazards & Impacts page and its data builder (see below).
 - `CNAME` — custom domain for GitHub Pages.
 
 ## Operational (near-real-time) data
@@ -121,7 +121,7 @@ zoom.
 The app (`#screen`: header + map + time-series strip) is exactly one screen tall (`100vh`/`100dvh`),
 and the page scrolls to an `#about` section below it holding the description, sources, the
 tcatlas.org pointer, the copyright and the feedback line. The header
-is slim: title, the Storm Hazards & Impacts pill, and one line "Data last updated … · About this page ↓ ·
+is slim: title, the Hurricane Hazards & Impacts pill, and one line "Data last updated … · About this page ↓ ·
 Send feedback". (Until 2026-11-13 the body was `overflow:hidden` and all of that text sat in the header,
 shrinking the map.) Keep the explanatory text on the page rather than in a pop-up: tcviewer is the
 indexable site, and search engines weight visible text.
@@ -172,7 +172,7 @@ outlines, the summary (counties, states, population, area-weighted population) a
   former counties, which the county file uses, from Vintage 2020 scaled to CT's 2024 total).
 - Superseded on the impacts page by the modeled wind layers (tcwindprofile; see *Modeled wind* below).
 
-## Storm Hazards & Impacts page (`impacts/`, public beta since 2026-10-14)
+## Hurricane Hazards & Impacts page (`impacts/`, public beta since 2026-10-14)
 
 Linked from the track explorer: a pill under the main title, and a "Hazards & impacts of this storm →" link in the
 View panel shown only for storms the impacts page covers (looked up by IBTrACS SID in `impacts/data/index.json`, which

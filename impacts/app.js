@@ -1,4 +1,4 @@
-/* Storm Hazards & Impacts — tcviewer.org/impacts/
+/* Hurricane Hazards & Impacts — tcviewer.org/impacts/
    Reads data/index.json (storm list) and data/storms/<slug>.json (built by ../build_impacts.py),
    plus the shared county geometry & population in ../geo/. Public-facing units throughout:
    mph, inches, feet, local time. */

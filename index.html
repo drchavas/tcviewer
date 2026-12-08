@@ -188,7 +188,7 @@
 <header>
   <div class="htop">
     <h1>Tropical Cyclone Track &amp; Wind-Field Explorer</h1>
-    <a class="implink" href="impacts/"><b>New: Storm Hazards &amp; Impacts</b><span class="long"> &mdash; county-by-county wind, rain, storm surge, flooding, tornadoes, deaths, damage and power outages for U.S. storms since 1988</span> &rarr;</a>
+    <a class="implink" href="impacts/"><b>New: Hurricane Hazards &amp; Impacts</b><span class="long"> &mdash; county-by-county wind, rain, storm surge, flooding, tornadoes, deaths, damage and power outages for U.S. storms since 1988</span> &rarr;</a>
   </div>
   <div class="hmeta">Data last updated <span id="lastUpd">&mdash;</span> &middot; &copy; 2026 <a href="https://web.ics.purdue.edu/~dchavas/" target="_blank" rel="noopener">Prof Dan Chavas</a> (Purdue University) &middot; <a href="#about">About this page &darr;</a> &middot; <a href="#feedback" data-feedback>Send feedback</a> &middot; Part of <a href="https://extremewx.org/">extremewx.org</a></div>
 </header>
@@ -997,7 +997,7 @@ window.__initViewer = function(){
     document.dispatchEvent(new CustomEvent('tcv:storm', {detail:TCV.current}));
   }
 
-  // link to the Storm Hazards & Impacts page when it covers this storm (U.S. storms since 1988)
+  // link to the Hurricane Hazards & Impacts page when it covers this storm (U.S. storms since 1988)
   let IMPACTS = null;
   function impactsLink(storm){
     const a = document.getElementById('impLink'); a.hidden = true;
