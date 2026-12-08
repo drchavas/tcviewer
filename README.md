@@ -117,11 +117,11 @@ it); any manual zoom/pan also locks it. A **"Zoom to global"** button resets it.
 Storm unlocks and re-frames the storm. Programmatic moves are guarded so they don't count as a user
 zoom.
 
-### Page layout: app on one screen, "About this site" below
+### Page layout: app on one screen, "About this page" below
 The app (`#screen`: header + map + time-series strip) is exactly one screen tall (`100vh`/`100dvh`),
 and the page scrolls to an `#about` section below it holding the description, sources, the
 tcatlas.org pointer, the copyright and the feedback line. The header
-is slim: title, the Storm Hazards & Impacts pill, and one line "Data last updated … · About this site ↓ ·
+is slim: title, the Storm Hazards & Impacts pill, and one line "Data last updated … · About this page ↓ ·
 Send feedback". (Until 2026-11-13 the body was `overflow:hidden` and all of that text sat in the header,
 shrinking the map.) Keep the explanatory text on the page rather than in a pop-up: tcviewer is the
 indexable site, and search engines weight visible text.

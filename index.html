@@ -64,7 +64,7 @@
   *{box-sizing:border-box}
   html,body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;background:var(--bg);color:var(--text)}
   html{scroll-behavior:smooth}
-  /* the app fills exactly one screen; the "About this site" section sits below it (page scrolls) */
+  /* the app fills exactly one screen; the "About this page" section sits below it (page scrolls) */
   #screen{height:100vh;height:100dvh;display:flex;flex-direction:column;overflow:hidden}
   header{padding:10px 18px 9px;border-bottom:1px solid var(--line);background:var(--panel);flex:0 0 auto}
   header .htop{display:flex;align-items:center;flex-wrap:wrap;gap:4px 16px}
@@ -153,7 +153,7 @@
   .ctl summary::before{content:'▸ ';font-size:10px}
   .ctl[open] summary::before{content:'▾ '}
   .ctl:not([open]) summary{margin-bottom:0}
-  /* "About this site" section below the app */
+  /* "About this page" section below the app */
   #about{border-top:1px solid var(--line);background:var(--panel);padding:26px 18px 34px}
   #about .in{max-width:900px;margin:0 auto;font-size:13.5px;line-height:1.6;color:var(--muted)}
   #about h2{margin:0 0 10px;font-size:16px;font-weight:650;color:var(--text)}
@@ -286,7 +286,8 @@
 <section id="about" aria-labelledby="about-h">
   <div class="in">
     <a class="top" href="#screen">&uarr; Back to the map</a>
-    <h2 id="about-h">About this site</h2>
+    <h2 id="about-h">About this page</h2>
+    <p>This page was developed by <a href="https://web.ics.purdue.edu/~dchavas/" target="_blank" rel="noopener">Prof Dan Chavas</a>, who leads the <a href="https://web.ics.purdue.edu/~dchavas/" target="_blank" rel="noopener">Climate and Extreme Weather Laboratory</a> in the <a href="https://www.eaps.purdue.edu/" target="_blank" rel="noopener">Department of Earth, Atmospheric, and Planetary Sciences</a> at <a href="https://www.purdue.edu/" target="_blank" rel="noopener">Purdue University</a>. Special thanks to graduate students Jos&eacute; Ocegueda Sanchez, Aaron Kruskie, and Aniket Dev Roy for inputs and early analyses that helped improve this work.</p>
     <p>Source: NOAA IBTrACS v04r01 &mdash; <b>all global basins</b>, using the US agency for each
        (NHC in the Atlantic &amp; E/C Pacific, JTWC elsewhere); all storms in the record.
        Before 2004, wind radii, Rmax and the outer closed isobar for Atlantic (from 1988) and E/C Pacific (from 1990) storms come from
