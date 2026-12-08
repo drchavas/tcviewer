@@ -167,6 +167,14 @@
   #sources{margin:16px 0 40px;color:var(--muted);font-size:13px;line-height:1.6}
   #sources h3{color:var(--text);font-size:15px;margin:0 0 6px}
   #sources li{margin:3px 0}
+  /* "Where these numbers come from": a closed-by-default box */
+  #srcbox{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px 16px;margin:14px 0}
+  #srcbox summary{cursor:pointer;list-style:none;display:flex;align-items:center;gap:8px}
+  #srcbox summary::-webkit-details-marker{display:none}
+  #srcbox summary::before{content:"▸";color:var(--muted);font-size:13px;transition:transform .15s}
+  #srcbox[open] summary::before{transform:rotate(90deg)}
+  #srcbox summary h3{margin:0}
+  #srcbox ul{margin:10px 0 2px}
   .leaflet-tooltip.tt{background:rgba(15,23,32,.96);color:var(--text);border:1px solid var(--line);border-radius:8px;font-size:12.5px;line-height:1.45;box-shadow:0 4px 14px rgba(0,0,0,.4)}
   .leaflet-tooltip.tt::before{display:none}
   .leaflet-container{font:inherit}
@@ -247,7 +255,8 @@
     <h3>About this page</h3>
     <p>This page was developed by <a href="https://web.ics.purdue.edu/~dchavas/" target="_blank" rel="noopener">Prof Dan Chavas</a>, who leads the <a href="https://web.ics.purdue.edu/~dchavas/" target="_blank" rel="noopener">Climate and Extreme Weather Laboratory</a> in the <a href="https://www.eaps.purdue.edu/" target="_blank" rel="noopener">Department of Earth, Atmospheric, and Planetary Sciences</a> at <a href="https://www.purdue.edu/" target="_blank" rel="noopener">Purdue University</a>. Special thanks to graduate students Jos&eacute; Ocegueda Sanchez, Aaron Kruskie, and Aniket Dev Roy for inputs and early analyses that helped improve this work.</p>
     </div>
-    <h3>Where these numbers come from</h3>
+    <details id="srcbox">
+    <summary><h3>Where these numbers come from</h3></summary>
     <ul>
       <li><b>Wind</b> — areas reached by tropical-storm-force (39+ mph), 58+ mph and hurricane-force (74+ mph) sustained winds, from the
         NHC/JTWC best-track wind radii in <a href="https://www.ncei.noaa.gov/products/international-best-track-archive">IBTrACS v04r01</a>,
@@ -297,6 +306,7 @@
       <li><b>Backdrops</b> — Topography: Esri World Physical Map (elevation tint and shaded relief). Night lights: NASA GIBS VIIRS Black Marble (2016),
         city lights seen from space — a guide to where people live, not a population count. Highways: Esri World Street Map. Plain: Esri dark gray canvas.</li>
     </ul>
+    </details>
     <p>© 2026 <a href="https://web.ics.purdue.edu/~dchavas/" target="_blank" rel="noopener">Dan Chavas</a> (Purdue University) · <a href="../">Track &amp; wind-field explorer</a> · <a href="#feedback" data-feedback>Send feedback</a> · <span id="built"></span></p>
   </section>
 </main>
