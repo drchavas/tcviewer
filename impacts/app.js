@@ -84,6 +84,7 @@ const cObj = ctopo.objects[Object.keys(ctopo.objects)[0]];
 const CF = {};                                            // GEOID -> feature
 for(const f of topojson.feature(ctopo, cObj).features) CF[f.properties.GEOID] = f;
 $('#built').textContent = 'Data built ' + IDX.built;
+$('#lastUpd').textContent = IDX.built;
 const BYSLUG = Object.fromEntries(IDX.storms.map(s => [s.slug, s]));
 
 // ---------------------------------------------------------------- layers

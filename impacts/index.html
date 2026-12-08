@@ -24,16 +24,18 @@
   header.top{background:var(--panel);border-bottom:1px solid var(--line)}
   header.top .wrap{display:flex;flex-wrap:wrap;align-items:center;gap:10px 18px;padding-top:12px;padding-bottom:12px}
   .brand{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
+  header.top .hmeta{flex-basis:100%;margin-top:-6px;font-size:11.5px;color:var(--muted)}   /* same line as the main page */
+  header.top .hmeta a{color:var(--accent)}
   .brand a.home{color:var(--muted);text-decoration:none;font-size:13px}
   .brand a.home:hover{color:var(--text)}
   .brand h1{margin:0;font-size:19px;font-weight:700;letter-spacing:.005em}
   .fbl{font-size:12.5px;color:var(--muted);text-decoration:none;border:1px solid var(--line);border-radius:999px;padding:1px 9px;white-space:nowrap}
   .fbl:hover{color:var(--text);border-color:#3d526a}
   .beta{font-size:10.5px;font-weight:700;letter-spacing:.02em;color:#0b1119;white-space:nowrap;background:var(--accent2);border-radius:3px;padding:1px 5px;vertical-align:2px}
-  .picker{margin-left:auto;display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+  .picker{display:flex;gap:8px;flex-wrap:wrap;align-items:center;padding-top:12px}   /* own row, left, under the banner */
   input,select,button{font:inherit;font-size:14px;color:var(--text);background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:7px 10px}
   select{cursor:pointer}
-  #q{width:210px}
+  #q{width:275px}
   .pk{display:flex;align-items:center;gap:6px;font-size:12px;letter-spacing:.04em;text-transform:uppercase;color:var(--muted)}
   .pk select{text-transform:none;letter-spacing:0}
   #yearSel{min-width:76px}
@@ -200,18 +202,19 @@
   <div class="wrap">
     <div class="brand">
       <a class="home" href="../">tcviewer.org</a><span style="color:var(--faint)">›</span>
-      <h1>Storm Hazards &amp; Impacts</h1><span class="beta">EXPERIMENTAL — beta version, in testing</span><a class="fbl" href="#feedback" data-feedback>Send feedback</a>
+      <h1>Storm Hazards &amp; Impacts</h1><span class="beta">EXPERIMENTAL — beta version, in testing</span>
     </div>
-    <div class="picker">
-      <input id="q" type="search" list="qlist" placeholder="Find a storm, e.g. Helene 2024" autocomplete="off">
-      <datalist id="qlist"></datalist>
-      <label class="pk">Basin <select id="basinSel"></select></label>
-      <label class="pk">Year <select id="yearSel"></select></label>
-      <label class="pk">Storm <select id="stormSel"></select></label>
-    </div>
+    <div class="hmeta">Data last updated <span id="lastUpd">&mdash;</span> &middot; &copy; 2026 <a href="https://web.ics.purdue.edu/~dchavas/" target="_blank" rel="noopener">Prof Dan Chavas</a> (Purdue University) &middot; <a href="#about">About this page &darr;</a> &middot; <a href="#feedback" data-feedback>Send feedback</a> &middot; Part of <a href="https://extremewx.org/">extremewx.org</a></div>
   </div>
 </header>
 <main class="wrap">
+  <div class="picker">
+    <input id="q" type="search" list="qlist" placeholder="Find a storm, e.g. Helene 2024" autocomplete="off">
+    <datalist id="qlist"></datalist>
+    <label class="pk">Basin <select id="basinSel"></select></label>
+    <label class="pk">Year <select id="yearSel"></select></label>
+    <label class="pk">Storm <select id="stormSel"></select></label>
+  </div>
   <div class="notables" id="notables"></div>
   <section id="stormHead">
     <h2 id="title">Loading…</h2>
@@ -240,6 +243,10 @@
     <div class="tscroll"><table class="ct" id="ctab"></table></div>
   </section>
   <section id="sources">
+    <div id="about">
+    <h3>About this page</h3>
+    <p>This page was developed by <a href="https://web.ics.purdue.edu/~dchavas/" target="_blank" rel="noopener">Prof Dan Chavas</a>, who leads the <a href="https://web.ics.purdue.edu/~dchavas/" target="_blank" rel="noopener">Climate and Extreme Weather Laboratory</a> in the <a href="https://www.eaps.purdue.edu/" target="_blank" rel="noopener">Department of Earth, Atmospheric, and Planetary Sciences</a> at <a href="https://www.purdue.edu/" target="_blank" rel="noopener">Purdue University</a>. Special thanks to graduate students Jos&eacute; Ocegueda Sanchez, Aaron Kruskie, and Aniket Dev Roy for inputs and early analyses that helped improve this work.</p>
+    </div>
     <h3>Where these numbers come from</h3>
     <ul>
       <li><b>Wind</b> — areas reached by tropical-storm-force (39+ mph), 58+ mph and hurricane-force (74+ mph) sustained winds, from the
@@ -293,7 +300,7 @@
     <p>© 2026 <a href="https://web.ics.purdue.edu/~dchavas/" target="_blank" rel="noopener">Dan Chavas</a> (Purdue University) · <a href="../">Track &amp; wind-field explorer</a> · <a href="#feedback" data-feedback>Send feedback</a> · <span id="built"></span></p>
   </section>
 </main>
-<script src="app.js?v=12"></script>
+<script src="app.js?v=13"></script>
 <script src="../feedback.js" defer></script>
 </body>
 </html>
