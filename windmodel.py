@@ -8,7 +8,7 @@ validate_windmodel.py. Two versions of the asymmetry, selectable everywhere by `
             tcwindprofile model: Vmax_mean = Vmax - 0.55*Vtrans (Lin & Chavas 2012), mean R34 =
             0.85 x the mean of the four quadrant radii (quadrant radii are maxima within each
             quadrant), Rmax from R34 by Chavas & Knaff (2022, via tcwindprofile), and the complete
-            analytic profile of Tao et al. (2025). Total wind = rotating wind + 0.55 x the
+            analytic profile of Tao et al. (2026). Total wind = rotating wind + 0.55 x the
             translation vector rotated 20 deg toward the low (surface inflow) -- exactly as the JS
             port on the windfield pages (www/extremewx/tc/windfield/track.html, speedAt()).
 
@@ -33,20 +33,23 @@ validate_windmodel.py. Two versions of the asymmetry, selectable everywhere by `
                  interpolation reaches 0, i.e. a quadrant with no 34-kt wind).
 
 The analytic profile (`vrot`) is the closed form of tcwindprofile.windprofile.generate_wind_profile
-(Tao et al. 2025) with its 34-kt anchor generalised to any (radius, speed); with the 34-kt anchor
+(Tao et al. 2026) with its 34-kt anchor generalised to any (radius, speed); with the 34-kt anchor
 it reproduces the package (checked in validate_windmodel.py). Rmax comes from the package itself
 (tcwindprofile.tc_rmax_estimatefromR34kt.predict_Rmax_from_R34kt), so it follows whatever the
-installed package does -- note v2.1.3 still computes but does not apply the CK22 Eq. 8 large-Rmax
-bias adjustment.
+installed package does. tcviewer always uses the latest release (Dan, 2026-12-30); since v2.2.0 that
+includes the CK22 Eq. 8 large-Rmax bias adjustment, blended in between 40 and 80 km, with the estimate
+capped at 0.9 x R34 (the package's TCWindProfileWarnings are silenced here).
 
 Rmax: CK22 from the package, raised where needed so the profile decreases monotonically outside Rmax
-(large, weak storms; ~3% of U.S. best-track points). Weak, fast storms keep Vmax_mean >= 35 kt by shrinking
+(large, weak storms; ~3% of U.S. best-track points with v2.1.3, fewer with v2.2.0's larger Rmax). The package
+itself only warns there; raising Rmax is this module's own choice. Weak, fast storms keep Vmax_mean >= 35 kt by shrinking
 the translation part (see Point).
 
 Winds are 1-min sustained, open exposure (no reduction over land); best-track Vmax already decays
 inland.
 """
 import math
+import warnings
 import numpy as np
 
 KT = 0.5144444          # m/s per kt
@@ -58,7 +61,7 @@ ALPHA_T, BETA_T = 0.55, 20.0      # translation fraction and inflow rotation (de
 QUAD_DEG = np.array([45.0, 135.0, 225.0, 315.0])
 MODES = ("motion", "quadfit")
 
-try:   # note: tcwindprofile 2.1.3 imports matplotlib on import but does not declare it: pip install tcwindprofile matplotlib
+try:   # pip install --upgrade tcwindprofile  (>= 2.2.0: numpy only at import; matplotlib only for its plots)
     from tcwindprofile.tc_rmax_estimatefromR34kt import predict_Rmax_from_R34kt as _ck22
     IMPORT_ERROR = None
 except ImportError as e:     # build_impacts.py checks HAVE_TCWINDPROFILE and skips the stage
@@ -130,10 +133,13 @@ class Point:
         self.R34m = 0.85 * float(np.mean(q)) * KM_NM * 1000.0
         self.f = 2 * OMEGA * math.sin(math.radians(abs(lat)))
         try:
-            self.Rm = float(_ck22(VmaxNHC_ms=Vnhc, R34ktmean_km=self.R34m / 1000.0, lat=lat)) * 1000.0
+            with warnings.catch_warnings():       # the package warns when it caps Rmax at 0.9 R34; expected here
+                warnings.simplefilter("ignore")
+                self.Rm = float(_ck22(VmaxNHC_ms=Vnhc, R34ktmean_km=self.R34m / 1000.0, lat=lat)) * 1000.0
         except Exception:
             return
-        if not (np.isfinite(self.Rm) and 1000.0 < self.Rm < 0.9 * self.R34m):
+        # (<= with a hair of slack: since v2.2.0 the package itself caps Rmax at exactly 0.9 R34)
+        if not (np.isfinite(self.Rm) and 1000.0 < self.Rm <= 0.9 * self.R34m * (1 + 1e-9)):
             return
         # A large, weak storm (broad tropical storms, extratropical transition: ~3% of U.S. best-track points)
         # can carry so much angular momentum at R34 that the profile's wind keeps rising outside Rmax --

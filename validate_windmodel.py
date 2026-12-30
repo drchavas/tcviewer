@@ -24,7 +24,7 @@ def check_profile():
     worst = 0.0
     for vmax, r34, lat, vt in [(140, 120, 25, 10), (65, 60, 30, 15), (45, 40, 28, 5), (110, 190, 35, 25)]:
         V = vmax * W.KT; Vm = V - 0.55 * vt * W.KT; R34m = 0.85 * r34 * W.KM_NM
-        Rm = W._ck22(VmaxNHC_ms=V, R34ktmean_km=R34m, lat=lat)
+        Rm = W._ck22(VmaxNHC_ms=V, R34ktmean_km=R34m, lat=lat)       # package default (v2.2.0: Eq. 8 blended in)
         rr, vv, _ = generate_wind_profile(Vm, Rm, R34m, lat)
         v2, _ = W.vrot(rr * 1000, Vm, Rm * 1000, W.V34, R34m * 1000, 2 * W.OMEGA * math.sin(math.radians(lat)))
         worst = max(worst, float(np.nanmax(np.abs(v2[1:] - vv[1:]))))
