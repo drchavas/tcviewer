@@ -17,3 +17,7 @@ Icon?
 
 # files the Claude desktop app saves into this folder — never publish
 Claude outputs/
+
+# Python bytecode from local test runs
+__pycache__/
+*.pyc

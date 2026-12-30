@@ -29,7 +29,7 @@ jobs:
           python-version: "3.12"
 
       - name: Install Python packages
-        run: pip install shapely numpy pandas openpyxl tifffile imagecodecs
+        run: pip install --upgrade shapely numpy pandas openpyxl tifffile imagecodecs tcwindprofile
 
       - name: Restore download cache
         uses: actions/cache@v6

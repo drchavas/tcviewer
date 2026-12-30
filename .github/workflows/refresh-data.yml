@@ -65,7 +65,7 @@ jobs:
         if: steps.recent.outputs.any == 'true'
         continue-on-error: true          # never block the track-data refresh
         run: |
-          pip install --quiet shapely numpy tifffile imagecodecs
+          pip install --upgrade --quiet shapely numpy tifffile imagecodecs tcwindprofile
           python3 build_impacts.py --recent 30
           # keep this cache small: drop PRISM days older than 60 days
           python3 -c "import glob,os,datetime as d; c=(d.date.today()-d.timedelta(60)).strftime('%Y%m%d'); [os.remove(f) for f in glob.glob('.impacts_cache/prism/*.zip') if os.path.basename(f)[:8] < c]"

@@ -66,6 +66,16 @@ try:   # pip install --upgrade tcwindprofile  (>= 2.2.0: numpy only at import; m
     IMPORT_ERROR = None
 except ImportError as e:     # build_impacts.py checks HAVE_TCWINDPROFILE and skips the stage
     _ck22, IMPORT_ERROR = None, str(e)
+MIN_VERSION = (2, 2, 0)       # tcviewer uses the latest release; older ones differ (no CK22 Eq. 8 adjustment in 2.1.x)
+try:
+    from importlib.metadata import version as _pkg_version
+    TCWP_VERSION = _pkg_version("tcwindprofile") if _ck22 is not None else None
+except Exception:
+    TCWP_VERSION = None
+if _ck22 is not None:
+    _v = tuple(int(x) for x in (TCWP_VERSION or "0").replace("-", ".").split(".")[:3] if x.isdigit())
+    if _v < MIN_VERSION:      # too old: skip the stage (build_impacts.py keeps the last build's values)
+        _ck22, IMPORT_ERROR = None, f"tcwindprofile {TCWP_VERSION} is older than 2.2.0"
 HAVE_TCWINDPROFILE = _ck22 is not None
 
 

@@ -225,8 +225,9 @@ asymmetry options (`?wm=motion` for the second; default is the fit). Per county,
 `rec.windmodel` holds the metadata (package version, field list). County card shows both options side by side; table has
 "Model wind (mph)" and "39+ mph hours" columns for the selected option.
 - **Profile** (both options): tcwindprofile's analytic profile (Tao et al. 2025) — Vmax_mean = Vmax − 0.55·Vtrans,
-  mean R34 = 0.85 × mean of the 4 quadrant radii, Rmax from R34 by CK22 via the package (2.1.3 computes but does not apply
-  the Eq. 8 bias adjustment — follows the package). `windmodel.vrot` is the closed form, generalised to any anchor (R, V);
+  mean R34 = 0.85 × mean of the 4 quadrant radii, Rmax from R34 by CK22 via the package (≥ 2.2.0: CK22 Eq. 8 bias adjustment
+  blended in between an unadjusted Rmax of 40 and 80 km, capped at 0.9 R34 — follows the package; tcviewer always uses
+  the latest release, and `windmodel.py` refuses anything older than 2.2.0). `windmodel.vrot` is the closed form, generalised to any anchor (R, V);
   with the 34-kt anchor it matches `generate_wind_profile` to 1e-14 m/s.
 - **`a` = motion**: mean profile + 0.55 × translation rotated 20° toward the low (Lin & Chavas 2012), same as the windfield JS port.
 - **`q` = quadfit** (GAHM-style, the storm-surge-forcing standard): R34(θ) = exact wavenumber-0/1/2 Fourier fit through the
@@ -254,8 +255,9 @@ asymmetry options (`?wm=motion` for the second; default is the fit). Per county,
 
 ### Rebuilding the data: `python3 build_impacts.py`
 Needs `shapely` (≥2), `numpy`, `pandas`, `openpyxl`, `tifffile`, `imagecodecs` (`pip install shapely tifffile imagecodecs openpyxl`),
-plus `tcwindprofile` and `matplotlib` for the modeled wind (2.1.3 imports matplotlib without declaring it; without both the
-stage is skipped and the last build's values are kept).
+plus `tcwindprofile` ≥ 2.2.0 for the modeled wind (`pip install --upgrade tcwindprofile`). Without it, or with an older
+release, the stage is skipped and every storm keeps its last modeled values (`keep_model()` in full builds, `carry_over()`
+with `--recent`).
 Downloads are cached in `.impacts_cache/` (git-ignored; ~1.3 GB, mostly PRISM). First run ~10 min, then ~3 min.
 `--only helene-2024 …` rebuilds selected storms; `--skip-rain` skips PRISM. Rebuilt automatically on the 3rd of each month by `.github/workflows/refresh-impacts.yml` (download cache kept between runs; commits only if storm data changed); run it by hand from the Actions tab after a big storm.
 

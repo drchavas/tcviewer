@@ -13,7 +13,8 @@ impacts/data/index.json (the storm list with headline numbers).
                                              # wind, landfall, rain, high-water marks only (used by the
                                              # 6-hourly refresh-data workflow); other data are kept
 
-Needs: shapely>=2 numpy pandas openpyxl tifffile imagecodecs, and for the modeled wind tcwindprofile + matplotlib.
+Needs: shapely>=2 numpy pandas openpyxl tifffile imagecodecs, and for the modeled wind tcwindprofile >= 2.2.0
+(pip install --upgrade tcwindprofile; without it, or with an older release, each storm keeps its last modeled wind).
 
 Inputs (all public; cached under .impacts_cache/, which is git-ignored):
   wind      data/basin_NA.json, data/basin_EP.json (IBTrACS, built by process_storms.py):
@@ -1333,8 +1334,8 @@ def main():
         if windmodel.HAVE_TCWINDPROFILE:
             log("wind model grid…"); WMG = WindGrid(C)
         else:
-            log(f"  wind model unavailable ({windmodel.IMPORT_ERROR}; pip install tcwindprofile matplotlib): "
-                "modeled wind skipped, kept from the last build")
+            log(f"  wind model unavailable ({windmodel.IMPORT_ERROR}; pip install --upgrade tcwindprofile): "
+                "modeled wind skipped, each storm keeps its last modeled values")
     gh = {}
     index = []
     old = {x["slug"]: x for x in prev} if (a.only or a.recent) else {}
@@ -1411,6 +1412,8 @@ def main():
         sp = os.path.join(OUT, "storms", s["slug"] + ".json")
         if a.recent and os.path.exists(sp):
             carry_over(rec, json.load(open(sp)))
+        elif WMG is None and os.path.exists(sp):      # full build without the wind model: don't wipe it
+            keep_model(rec, json.load(open(sp)))
         out = json.dumps(clean_nan(rec), separators=(",", ":"), allow_nan=False)
         if not (os.path.exists(sp) and open(sp).read() == out):
             with open(sp, "w") as f:
@@ -1453,6 +1456,16 @@ def main():
 
 
 PRELIM_DAYS = 180    # storms this recent are flagged preliminary: reports, marks, deaths, outages still coming in
+
+
+def keep_model(rec, old):
+    """Full build with the wind-model stage skipped (tcwindprofile missing or too old, or --skip-windmodel):
+    keep each storm's previous modeled wind instead of dropping it."""
+    if old.get("windmodel"):
+        rec["windmodel"] = old["windmodel"]
+        for g, v in old.get("counties", {}).items():
+            if "m" in v:
+                rec["counties"].setdefault(g, {})["m"] = v["m"]
 
 
 def carry_over(rec, old):
